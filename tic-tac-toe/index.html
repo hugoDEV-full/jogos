@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jogo da Velha</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      min-height: 100vh;
+      color: #fff;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 120px);
+      grid-template-rows: repeat(3, 120px);
+      gap: 8px;
+      margin: 30px auto;
+      width: max-content;
+    }
+    .cell {
+      background: rgba(255,255,255,0.1);
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: #fff;
+    }
+    .cell:hover {
+      background: rgba(255,255,255,0.2);
+    }
+    .cell.taken {
+      cursor: not-allowed;
+    }
+    .cell.x { color: #00d4ff; }
+    .cell.o { color: #ff6b6b; }
+    .score-box {
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      padding: 15px;
+    }
+    .btn-game {
+      background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+      border: none;
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-game:hover { opacity: 0.9; color: #fff; }
+    @media (max-width: 480px) {
+      .board { grid-template-columns: repeat(3, 90px); grid-template-rows: repeat(3, 90px); }
+      .cell { font-size: 2rem; }
+    }
+  </style>
+</head>
+<body class="d-flex flex-column align-items-center pt-5">
+  <div class="container text-center">
+    <h1 class="mb-2">❌⭕ Jogo da Velha</h1>
+    <a href="../index.html" class="text-white-50 small">← Voltar ao menu</a>
+
+    <div class="row justify-content-center mt-4">
+      <div class="col-md-6">
+        <div class="d-flex justify-content-center gap-3 mb-3">
+          <div class="score-box">
+            <div class="small text-white-50">Jogador X</div>
+            <div class="h4 mb-0" id="scoreX">0</div>
+          </div>
+          <div class="score-box">
+            <div class="small text-white-50">Empates</div>
+            <div class="h4 mb-0" id="scoreDraw">0</div>
+          </div>
+          <div class="score-box">
+            <div class="small text-white-50">Jogador O</div>
+            <div class="h4 mb-0" id="scoreO">0</div>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <div class="btn-group" role="group">
+            <input type="radio" class="btn-check" name="mode" id="modePvP" value="pvp" checked>
+            <label class="btn btn-outline-light" for="modePvP">👥 2 Jogadores</label>
+            <input type="radio" class="btn-check" name="mode" id="modePvC" value="pvc">
+            <label class="btn btn-outline-light" for="modePvC">🤖 vs Computador</label>
+          </div>
+        </div>
+
+        <div id="status" class="h5 mb-3">Vez do Jogador X</div>
+
+        <div class="board" id="board"></div>
+
+        <button class="btn btn-game px-4 py-2 mt-3" onclick="resetGame()">🔄 Novo Jogo</button>
+        <button class="btn btn-outline-light px-4 py-2 mt-3 ms-2" onclick="resetScore()">🗑️ Zerar Placar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    let board = Array(9).fill('');
+    let current = 'X';
+    let gameOver = false;
+    let scores = JSON.parse(localStorage.getItem('ttt_scores') || '{"X":0,"O":0,"draw":0}');
+
+    function updateScoreDisplay() {
+      document.getElementById('scoreX').textContent = scores.X;
+      document.getElementById('scoreO').textContent = scores.O;
+      document.getElementById('scoreDraw').textContent = scores.draw;
+    }
+    updateScoreDisplay();
+
+    function createBoard() {
+      boardEl.innerHTML = '';
+      board.forEach((val, i) => {
+        const cell = document.createElement('div');
+        cell.className = 'cell ' + (val === 'X' ? 'x' : val === 'O' ? 'o' : '');
+        cell.textContent = val;
+        if (val) cell.classList.add('taken');
+        cell.onclick = () => handleClick(i);
+        boardEl.appendChild(cell);
+      });
+    }
+
+    const wins = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    function checkWin() {
+      for (const [a,b,c] of wins) {
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+      }
+      if (board.every(c => c)) return 'draw';
+      return null;
+    }
+
+    function handleClick(i) {
+      if (gameOver || board[i]) return;
+      board[i] = current;
+      createBoard();
+      const result = checkWin();
+      if (result) {
+        gameOver = true;
+        if (result === 'draw') {
+          statusEl.textContent = 'Empate!';
+          scores.draw++;
+        } else {
+          statusEl.textContent = `Jogador ${result} venceu! 🎉`;
+          scores[result]++;
+        }
+        localStorage.setItem('ttt_scores', JSON.stringify(scores));
+        updateScoreDisplay();
+        return;
+      }
+      current = current === 'X' ? 'O' : 'X';
+      statusEl.textContent = `Vez do Jogador ${current}`;
+      if (document.querySelector('input[name="mode"]:checked').value === 'pvc' && current === 'O') {
+        setTimeout(botMove, 400);
+      }
+    }
+
+    function botMove() {
+      if (gameOver) return;
+      // Tenta vencer
+      for (let i = 0; i < 9; i++) {
+        if (!board[i]) {
+          board[i] = 'O'; const w = checkWin(); board[i] = '';
+          if (w === 'O') { handleClick(i); return; }
+        }
+      }
+      // Bloqueia
+      for (let i = 0; i < 9; i++) {
+        if (!board[i]) {
+          board[i] = 'X'; const w = checkWin(); board[i] = '';
+          if (w === 'X') { handleClick(i); return; }
+        }
+      }
+      // Centro
+      if (!board[4]) { handleClick(4); return; }
+      // Canto aleatório
+      const corners = [0,2,6,8].filter(i => !board[i]);
+      if (corners.length) { handleClick(corners[Math.floor(Math.random()*corners.length)]); return; }
+      // Qualquer
+      const empty = board.map((v,i) => v ? -1 : i).filter(i => i !== -1);
+      if (empty.length) handleClick(empty[Math.floor(Math.random()*empty.length)]);
+    }
+
+    function resetGame() {
+      board = Array(9).fill('');
+      current = 'X';
+      gameOver = false;
+      statusEl.textContent = 'Vez do Jogador X';
+      createBoard();
+    }
+
+    function resetScore() {
+      scores = {X:0, O:0, draw:0};
+      localStorage.setItem('ttt_scores', JSON.stringify(scores));
+      updateScoreDisplay();
+    }
+
+    document.querySelectorAll('input[name="mode"]').forEach(el => {
+      el.addEventListener('change', resetGame);
+    });
+
+    createBoard();
+  </script>
+</body>
+</html>

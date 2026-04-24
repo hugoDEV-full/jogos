@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reaction Game</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+      min-height: 100vh;
+      color: #fff;
+    }
+    .reaction-area {
+      width: 100%;
+      max-width: 500px;
+      height: 300px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin: 0 auto;
+      user-select: none;
+      border: 3px solid rgba(255,255,255,0.2);
+    }
+    .state-wait {
+      background: #e74c3c;
+    }
+    .state-ready {
+      background: #2ecc71;
+      animation: pulse 0.5s infinite alternate;
+    }
+    .state-result {
+      background: #3498db;
+    }
+    .state-early {
+      background: #f39c12;
+    }
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.03); }
+    }
+    .time-big {
+      font-size: 4rem;
+      font-weight: 800;
+      font-family: monospace;
+    }
+    .ranking-item {
+      background: rgba(255,255,255,0.05);
+      border-radius: 8px;
+      padding: 8px 16px;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body class="pt-5">
+  <div class="container text-center">
+    <h1>⚡ Reaction Game</h1>
+    <a href="../index.html" class="text-white-50 small">← Voltar ao menu</a>
+
+    <p class="text-white-50 mt-3">Clique quando a tela ficar VERDE. Não clique antes!</p>
+
+    <div class="reaction-area state-wait mt-4" id="area" onclick="handleClick()">
+      <span id="areaText">Clique para começar</span>
+    </div>
+
+    <div class="mt-4" id="resultArea" style="display:none;">
+      <div class="time-big" id="resultTime">0 ms</div>
+      <div class="text-white-50" id="resultLabel"></div>
+    </div>
+
+    <div class="mt-4">
+      <h5>🏅 Ranking Local</h5>
+      <div class="mx-auto" style="max-width: 400px;" id="ranking"></div>
+    </div>
+  </div>
+
+  <script>
+    const area = document.getElementById('area');
+    const areaText = document.getElementById('areaText');
+    const resultArea = document.getElementById('resultArea');
+    const resultTime = document.getElementById('resultTime');
+    const resultLabel = document.getElementById('resultLabel');
+    const rankingEl = document.getElementById('ranking');
+
+    let state = 'idle'; // idle, wait, ready, result
+    let startTime, timeoutId;
+
+    function renderRanking() {
+      const recs = JSON.parse(localStorage.getItem('reaction_records') || '[]')
+        .sort((a,b) => a.time - b.time).slice(0,10);
+      rankingEl.innerHTML = '';
+      if (!recs.length) {
+        rankingEl.innerHTML = '<div class="text-white-50">Sem registros ainda</div>';
+        return;
+      }
+      recs.forEach((r,i) => {
+        const div = document.createElement('div');
+        div.className = 'ranking-item d-flex justify-content-between text-white';
+        const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `<span class="text-white-50">#${i+1}</span>`;
+        div.innerHTML = `<span>${medal} ${r.time} ms</span><span class="text-white-50 small">${r.date}</span>`;
+        rankingEl.appendChild(div);
+      });
+    }
+
+    function setState(s) {
+      state = s;
+      area.className = 'reaction-area mt-4';
+      resultArea.style.display = 'none';
+      if (s === 'wait') {
+        area.classList.add('state-wait');
+        areaText.textContent = 'Espere o verde...';
+      } else if (s === 'ready') {
+        area.classList.add('state-ready');
+        areaText.textContent = 'CLIQUE AGORA!';
+        startTime = Date.now();
+      } else if (s === 'early') {
+        area.classList.add('state-early');
+        areaText.textContent = 'Muito cedo! Clique para tentar de novo';
+      } else if (s === 'result') {
+        area.classList.add('state-result');
+        areaText.textContent = 'Clique para jogar de novo';
+      } else {
+        area.classList.add('state-wait');
+        areaText.textContent = 'Clique para começar';
+      }
+    }
+
+    function handleClick() {
+      if (state === 'idle' || state === 'result' || state === 'early') {
+        setState('wait');
+        const delay = 1500 + Math.random() * 2500;
+        timeoutId = setTimeout(() => {
+          setState('ready');
+        }, delay);
+      } else if (state === 'wait') {
+        clearTimeout(timeoutId);
+        setState('early');
+      } else if (state === 'ready') {
+        const reaction = Date.now() - startTime;
+        setState('result');
+        resultArea.style.display = 'block';
+        resultTime.textContent = reaction + ' ms';
+        let label = '';
+        if (reaction < 180) label = '⚡ Inacreditável!';
+        else if (reaction < 250) label = '🚀 Muito rápido!';
+        else if (reaction < 350) label = '👍 Bom!';
+        else label = '🐢 Precisa treinar mais...';
+        resultLabel.textContent = label;
+        const recs = JSON.parse(localStorage.getItem('reaction_records') || '[]');
+        recs.push({time: reaction, date: new Date().toLocaleDateString()});
+        localStorage.setItem('reaction_records', JSON.stringify(recs));
+        renderRanking();
+      }
+    }
+
+    renderRanking();
+  </script>
+</body>
+</html>
